@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "SB3-HELLOWORLD001",
+            "request": "launch",
+            "mainClass": "com.javierlobo.sb3.helloworld.ApplicationLauncher",
+            "cwd": "${workspaceFolder}/SB3.HELLOWORLD001",
+            "envFile": "${workspaceFolder}/.env",
+            "args": ""
+        }
+    ]
+}
