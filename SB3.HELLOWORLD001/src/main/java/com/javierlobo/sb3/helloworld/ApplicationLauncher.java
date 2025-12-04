@@ -11,14 +11,15 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
 import org.springframework.batch.core.JobExecution;
 
 import java.util.logging.Logger;
 
+@EnableBatchProcessing
 @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})
 @ImportResource({
-    "classpath:com/javierlobo/sb3/helloworld/bean/spring-batch-app-job.xml",
-    "classpath:com/javierlobo/sb3/helloworld/bean/spring-batch-app-resource.xml"
+    "classpath:com/javierlobo/sb3/helloworld/bean/spring-batch-app-job.xml"
 })
 public class ApplicationLauncher {
 
