@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xsi:schemaLocation="
+            http://www.springframework.org/schema/beans
+            http://www.springframework.org/schema/beans/spring-beans-3.0.xsd
+            http://www.springframework.org/schema/batch
+            http://www.springframework.org/schema/batch/spring-batch-3.0.xsd
+            http://www.springframework.org/schema/context
+            http://www.springframework.org/schema/context/spring-context-3.0.xsd">
+
+    <context:component-scan base-package="com.javierlobo.sb3.auditoria"/>
+
+    <bean id="skipListener" class="com.javierlobo.sb3.auditoria.listeners.CustomSkipListener">
+        <property name="errorWriter" ref="errorFileItemWriter"/>
+    </bean>
+        
+    <bean id="processListener" class="com.javierlobo.sb3.auditoria.listeners.CustomItemProcessListener"/>
+    <bean id="chunkListener" class="com.javierlobo.sb3.auditoria.listeners.CustomChunkListener"/>
+
+    <bean id="initPropertiesTasklet" class="com.javierlobo.sb3.auditoria.tasklets.InitPropertiesTasklet" />
+    <bean id="auditTasklet" class="com.javierlobo.sb3.auditoria.tasklets.AuditTasklet" />
+
+    <bean id="auditJobListener" class="com.javierlobo.sb3.auditoria.listeners.AuditJobListener"/>
+    <bean id="auditStepListener" class="com.javierlobo.sb3.auditoria.listeners.AuditStepListener"/>
+
+    <bean class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
+        <property name="location" value="classpath:application.properties"/>
+    </bean>
+
+    <bean id="fieldNames" class="java.lang.String">
+        <constructor-arg value="name,surname,birthDate,email,phoneNumber,address,postalCode,country,city,createdAt,lastModified" />
+    </bean>
+
+    <bean id="itemReader" class="org.springframework.batch.item.file.FlatFileItemReader">
+        <property name="resource" >
+            <bean class="org.springframework.core.io.FileSystemResource">
+                <constructor-arg ref="inputFile"/>
+            </bean>
+        </property>
+        <property name="encoding" value="ISO8859_1"/>
+        <property name="linesToSkip" value="1"/>
+        <property name="lineMapper">
+            <bean class="org.springframework.batch.item.file.mapping.DefaultLineMapper">
+                <property name="lineTokenizer">
+                    <bean class="org.springframework.batch.item.file.transform.DelimitedLineTokenizer">
+                        <property name="delimiter" value=";"/>
+                        <property name="names" ref="fieldNames"/>
+                    </bean>
+                </property>
+                <property name="fieldSetMapper">
+                    <bean class="org.springframework.batch.item.file.mapping.BeanWrapperFieldSetMapper">
+                        <property name="targetType" value="com.javierlobo.sb3.auditoria.domain.dtos.PersonasDto"/>
+                    </bean>
+                </property>
+            </bean>
+        </property>
+    </bean>
+
+    <bean id="itemProcessor" class="org.springframework.batch.item.support.PassThroughItemProcessor"/>
+
+    <!-- Writer: CSV de salida -->
+    <bean id="itemWriter" scope="step"
+            class="org.springframework.batch.item.file.FlatFileItemWriter">
+        <property name="resource" >
+            <bean class="org.springframework.core.io.FileSystemResource">
+                <constructor-arg ref="outputFile"/>
+            </bean>
+        </property>
+
+        <property name="encoding" value="ISO8859_1"/>
+        <property name="shouldDeleteIfExists" value="true"/>
+        <property name="appendAllowed" value="false"/>
+
+        <property name="lineAggregator">
+            <bean class="org.springframework.batch.item.file.transform.DelimitedLineAggregator">
+                <property name="delimiter" value=";"/>
+                <property name="fieldExtractor">
+                    <bean class="org.springframework.batch.item.file.transform.BeanWrapperFieldExtractor">
+                        <property name="names" ref="fieldNames" />
+                    </bean>
+                </property>
+            </bean>
+        </property>
+    </bean>
+
+    <!-- Writer de errores -->
+    <bean id="errorFileItemWriter" class="org.springframework.batch.item.file.FlatFileItemWriter">
+        <property name="resource" ref="errorFile"/>
+        <property name="shouldDeleteIfExists" value="false"/>
+        <property name="appendAllowed" value="true"/>
+        <property name="lineAggregator">
+            <bean class="org.springframework.batch.item.file.transform.PassThroughLineAggregator"/>
+        </property>
+<!--         <property name="lineAggregator">
+            <bean class="org.springframework.batch.item.file.transform.DelimitedLineAggregator">
+                <property name="fieldExtractor">
+                    <bean class="org.springframework.batch.item.file.transform.BeanWrapperFieldExtractor">
+                        <property name="names" value="name,surname,birthDate,email,phoneNumber,address,postalCode,country,city,createdAt,lastModified"/>
+                    </bean>
+                </property>
+            </bean>
+        </property> -->
+    </bean>
+
+
+</beans>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+            http://www.springframework.org/schema/beans
+            http://www.springframework.org/schema/beans/spring-beans-3.0.xsd">
+
+    <bean id="skipPolicy" class="org.springframework.batch.core.step.skip.AlwaysSkipItemSkipPolicy"/>
+
+     <bean id="inputFile" class="java.io.File">
+          <constructor-arg type="java.lang.String" value="${batch.app.file.input.name}" />
+     </bean>
+
+     <bean id="outputFile" class="java.io.File">
+          <constructor-arg type="java.lang.String" value="${batch.app.file.output.name}" />
+     </bean>
+
+     <bean id="errorFile" class="org.springframework.core.io.FileSystemResource">
+          <constructor-arg value="files/error/errors_#{T(java.time.LocalDate).now().format(T(java.time.format.DateTimeFormatter).ofPattern('yyyyMMdd'))}.ndjson" />
+     </bean>
+</beans>

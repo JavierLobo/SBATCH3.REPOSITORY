@@ -1,0 +1,50 @@
+# SB3.AUDITORIA001
+Spring Batch 3 (sobre Spring Boot 2.7) orientado a auditoría de procesos por lotes. El job lee un CSV de personas, aplica listeners de auditoría y vuelca tanto los registros procesados como los fallidos en salidas diferenciadas. El objetivo es mostrar cómo inicializar un job XML, propagar parámetros, monitorizar la ejecución y capturar errores en archivos NDJSON.
+
+## Arquitectura del job
+- **init-properties-step**: ejecuta `InitPropertiesTasklet` para poblar el `ExecutionContext` con datos que podrán usar otros steps.
+- **process-step**: step chunk (tamaño 10) que usa `FlatFileItemReader → PassThroughProcessor → FlatFileItemWriter`. Acepta saltos (`skip-limit=50`) para excepciones `FlatFileParseException` y dispara listeners (`CustomSkipListener`, `CustomItemProcessListener`, `CustomChunkListener`).
+- **audit-step**: ejecuta `AuditTasklet`, que imprime los parámetros recibidos (`entorno`, `fecha`, `hora`, `usuario`) y deja trazas finales.
+- **Listeners**: `AuditJobListener` y `AuditStepListener` calculan duración, lecturas, escrituras y skips para cada fase. `CustomSkipListener` serializa cada salto como línea JSON en `files/error/errors_YYYYMMDD.ndjson`.
+
+## Estructura de ficheros
+- `files/input/data.txt`: CSV de entrada con cabecera `name;surname;...`.
+- `files/output/data.txt`: CSV generado tras el proceso (se sobrescribe en cada corrida).
+- `files/error/errors_*.ndjson`: archivo NDJSON con los registros saltados, uno por línea. También queda `files/error/error.txt` para pruebas.
+- Configuración en `src/main/resources/application.properties` (`batch.app.file.*`) y beans XML en `src/main/java/com/javierlobo/sb3/auditoria/bean/`.
+
+## Requisitos
+1. JDK 8 (o superior compatible).
+2. Maven 3.8+.
+3. Acceso local a los directorios `files/input`, `files/output` y `files/error` (se crean al clonar el repo).
+
+## Preparación
+1. Clona el repositorio o descarga el código.
+2. Revisa/ajusta las rutas en `src/main/resources/application.properties` si tus carpetas cambian.
+3. Coloca el CSV de entrada en `files/input/data.txt` (mismo delimitador `;` y cabecera que el ejemplo).
+
+## Ejecución del job
+> Ejecuta siempre desde la raíz del proyecto: las rutas en `ApplicationLauncher` apuntan a los XML bajo `src/main/java/...`.
+
+1. Compila:  
+   ```bash
+   mvn clean package
+   ```
+2. Lanza el job con tus parámetros (todos opcionales):  
+   ```bash
+   mvn -q spring-boot:run \
+     -Dspring-boot.run.main-class=com.javierlobo.sb3.auditoria.ApplicationLauncher \
+     -Dspring-boot.run.arguments="-entorno=DEV -usuario=lbatch -fecha=2025-01-01 -hora=120000"
+   ```
+   - También puedes ejecutar el jar resultante con `java -cp target/SB3.AUDITORIA001-0.0.1-SNAPSHOT.jar com.javierlobo.sb3.auditoria.ApplicationLauncher ...`.
+   - Se añade automáticamente un parámetro `timestamp` para forzar la re-ejecución del job.
+
+## Resultados esperados
+- `files/output/data.txt` contendrá los registros válidos procesados.
+- `files/error/errors_YYYYMMDD.ndjson` conservará cada skip con campos `timestamp`, `errorType`, `lineNumber`, `rawInput`, `jobId`, `stepName` y los parámetros del job, lo que facilita la carga posterior en herramientas de observabilidad.
+- Los logs (nivel INFO) detallan los conteos de lectura/escritura, duración e incidencias por step y por job.
+
+## Puntos de extensión
+- Sustituir `PassThroughItemProcessor` por lógica propia (por ejemplo validaciones).
+- Cambiar `AlwaysSkipItemSkipPolicy` por una política selectiva.
+- Inyectar un `DataSource` y usar `JobRepository` persistente eliminando la implementación en memoria (`MapJobRepositoryFactoryBean`) del XML.

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+            http://www.springframework.org/schema/beans
+            http://www.springframework.org/schema/beans/spring-beans-3.0.xsd
+            http://www.springframework.org/schema/batch
+            http://www.springframework.org/schema/batch/spring-batch-3.0.xsd">
+
+    <bean id="transactionManager" class="org.springframework.batch.support.transaction.ResourcelessTransactionManager"/>
+    
+    <bean id="jobRepository" class="org.springframework.batch.core.repository.support.MapJobRepositoryFactoryBean">
+        <property name="transactionManager" ref="transactionManager"/>
+    </bean>
+
+    <bean id="jobLauncher" class="org.springframework.batch.core.launch.support.SimpleJobLauncher">
+        <property name="jobRepository" ref="jobRepository"/>
+    </bean>
+
+    <job id="SB3.AUDITORIA001" xmlns="http://www.springframework.org/schema/batch">
+
+        <listeners>
+            <listener ref="auditJobListener" />
+        </listeners>
+
+        <step id="init-properties-step" next="process-step">
+            <tasklet ref="initPropertiesTasklet"/>
+            <listeners>
+                <listener ref="auditStepListener"/>
+            </listeners>
+        </step>
+
+        <step id="process-step">
+            <tasklet>
+                <chunk reader="itemReader"
+                       processor="itemProcessor"
+                       writer="itemWriter"
+                       commit-interval="10"
+                       skip-limit="50"
+                       skip-policy="skipPolicy">
+                    <skippable-exception-classes>
+                        <include class="org.springframework.batch.item.file.FlatFileParseException"/>                        
+                    </skippable-exception-classes>
+                    <listeners>
+                        <listener ref="skipListener"/>
+                        <listener ref="processListener"/>
+                        <listener ref="chunkListener"/>
+                    </listeners>
+                </chunk>
+            </tasklet>
+            <!-- Si el step falla, no queremos que el job siga (por defecto ya es así, pero lo dejamos explícito) -->
+            <end  on="FAILED"/>
+            <next on="*" to="audit-step"/>
+            <listeners>
+                <listener ref="auditStepListener"/>
+            </listeners>
+        </step>
+
+        <step id="audit-step">
+            <tasklet ref="auditTasklet"/>
+        </step>
+    </job>
+</beans>
